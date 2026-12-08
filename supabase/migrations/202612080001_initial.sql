@@ -1,0 +1,10 @@
+create table public.bots(id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete cascade, name text not null, created_at timestamptz not null default now());
+alter table public.bots enable row level security;
+create policy own_bots on public.bots for all to authenticated using (owner_id=auth.uid()) with check (owner_id=auth.uid());
+create table public.products(id uuid primary key default gen_random_uuid(), bot_id uuid not null references public.bots(id) on delete cascade, name text not null, price numeric not null check(price>=0), currency text not null default 'PLN', stock integer check(stock>=0), branch text, url text);
+alter table public.products enable row level security;
+create policy own_products on public.products for all to authenticated using (exists(select 1 from public.bots b where b.id=bot_id and b.owner_id=auth.uid())) with check (exists(select 1 from public.bots b where b.id=bot_id and b.owner_id=auth.uid()));
+create table public.subscriptions(owner_id uuid primary key references auth.users(id) on delete cascade, stripe_customer_id text unique, stripe_subscription_id text unique, plan text not null default 'free' check(plan in ('free','starter','business','premium')), status text not null default 'inactive');
+alter table public.subscriptions enable row level security;
+create policy read_own_subscription on public.subscriptions for select to authenticated using(owner_id=auth.uid());
+revoke insert,update,delete on public.subscriptions from anon,authenticated;
